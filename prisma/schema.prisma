@@ -1,0 +1,85 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model IndexedUrl {
+  id           String         @id @default(cuid())
+  url          String         @unique
+  platform     String         @default("Website")
+  urlType      String         @default("WEBSITE") // WEBSITE | PDF | SOCIAL_POST | GOOGLE_STACK | STACK_HUB
+  title        String?
+  description  String?
+  status       String         @default("QUEUED") // QUEUED | PINGED | CRAWLED | INDEXED | FAILED
+  inSitemap    Boolean        @default(true)
+  inRss        Boolean        @default(true)
+  pingCount    Int            @default(0)
+  lastPingedAt DateTime?
+  indexedAt    DateTime?
+  lastError    String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  campaignLinks CampaignLink[]
+  pingLogs     PingLog[]
+
+  @@index([status])
+  @@index([platform])
+}
+
+model Campaign {
+  id               String         @id @default(cuid())
+  name             String
+  slug             String         @unique
+  description      String?
+  generateStackHub Boolean        @default(true)
+  wave1Status      String         @default("PENDING") // PENDING | SENT
+  wave1SentAt      DateTime?
+  wave2Status      String         @default("SCHEDULED") // SCHEDULED | TRIGGERED | COMPLETED | SKIPPED
+  wave2ScheduledAt DateTime?
+  wave2ExecutedAt  DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  links            CampaignLink[]
+  pingLogs         PingLog[]
+}
+
+model CampaignLink {
+  id           String     @id @default(cuid())
+  campaignId   String
+  campaign     Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  indexedUrlId String
+  indexedUrl   IndexedUrl @relation(fields: [indexedUrlId], references: [id], onDelete: Cascade)
+  tier         String     // TARGET | TIER1 | TIER2
+  notes        String?
+  createdAt    DateTime   @default(now())
+
+  @@unique([campaignId, indexedUrlId, tier])
+  @@index([campaignId, tier])
+}
+
+model PingLog {
+  id           String      @id @default(cuid())
+  campaignId   String?
+  campaign     Campaign?   @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  indexedUrlId String?
+  indexedUrl   IndexedUrl? @relation(fields: [indexedUrlId], references: [id], onDelete: SetNull)
+  channel      String      // GOOGLE_INDEXING_API | INDEXNOW | SITEMAP_PING | RSS_FEED | DISCOVERY_HUB
+  wave         String      @default("SINGLE") // SINGLE | WAVE_1 | WAVE_2
+  status       String      // SUCCESS | SIMULATED | FAILED
+  statusCode   Int?
+  message      String?
+  createdAt    DateTime    @default(now())
+
+  @@index([campaignId])
+  @@index([createdAt])
+}
+
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
